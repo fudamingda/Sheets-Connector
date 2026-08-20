@@ -1,0 +1,27 @@
+{
+  "name": "sheets-connector",
+  "version": "1.0.0",
+  "description": "A fullstack application connecting Google Sheets API and Mailer with a beautiful dashboard.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "express",
+    "google-sheets",
+    "nodemailer",
+    "chartjs"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "googleapis": "^140.0.1",
+    "nodemailer": "^6.9.14"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
