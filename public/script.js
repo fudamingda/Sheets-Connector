@@ -1,238 +1,321 @@
+let statusChartInstance = null;
+let trendChartInstance = null;
+
 document.addEventListener('DOMContentLoaded', () => {
-    const refreshBtn = document.getElementById('refreshBtn');
-    const executeBtn = document.getElementById('executeBtn');
+  const statusBox = document.getElementById('status');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const executeBtn = document.getElementById('executeBtn');
+
+  // Helper: Show status messages
+  function showStatus(message, type = 'info') {
+    statusBox.textContent = message;
+    statusBox.className = 'status-box';
+    if (type === 'error') {
+      statusBox.classList.add('error');
+    } else if (type === 'success') {
+      statusBox.classList.add('success');
+    }
+  }
+
+  // Helper: Number Animation
+  function animateValue(id, start, end, duration) {
+    const obj = document.getElementById(id);
+    if (!obj) return;
+    const range = end - start;
+    let startTime = null;
+
+    function step(timestamp) {
+      if (!startTime) startTime = timestamp;
+      const progress = Math.min((timestamp - startTime) / duration, 1);
+      obj.textContent = Math.floor(progress * range + start);
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      } else {
+        obj.textContent = end;
+      }
+    }
+    window.requestAnimationFrame(step);
+  }
+
+  // 1. Fetch data from backend
+  async function fetchData() {
+    showStatus('正在從 Google 試算表載入資料...', 'info');
+    try {
+      const response = await fetch('/api/preview');
+      const result = await response.json();
+
+      if (!response.ok || result.error) {
+        showStatus(result.error || '載入資料時發生未知錯誤', 'error');
+        renderTable([], []);
+        updateStats([], []);
+        return;
+      }
+
+      showStatus('資料同步完成', 'success');
+      renderTable(result.headers || [], result.data || []);
+      updateStats(result.headers || [], result.data || []);
+    } catch (error) {
+      console.error('Fetch error:', error);
+      showStatus('錯誤: 無法與伺服器建立連線', 'error');
+      renderTable([], []);
+      updateStats([], []);
+    }
+  }
+
+  // 2. Render Data Table
+  function renderTable(headers, data) {
     const tableHead = document.getElementById('tableHead');
     const tableBody = document.getElementById('tableBody');
-    const statusDiv = document.getElementById('status');
 
-    // Stats Elements
-    const totalUsersEl = document.getElementById('totalUsers');
-    const pendingUsersEl = document.getElementById('pendingUsers');
-    const repliedUsersEl = document.getElementById('repliedUsers');
+    // Reset table contents
+    tableHead.innerHTML = '';
+    tableBody.innerHTML = '';
 
-    // Chart Instances
-    let statusChartInstance = null;
-    let trendChartInstance = null;
+    if (!headers || headers.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.setAttribute('colspan', '100');
+      td.style.textAlign = 'center';
+      td.style.padding = '2rem';
+      td.textContent = '未找到資料';
+      tr.appendChild(td);
+      tableBody.appendChild(tr);
+      return;
+    }
 
-    // Fetch data on load
-    fetchData();
-
-    refreshBtn.addEventListener('click', fetchData);
-
-    executeBtn.addEventListener('click', async () => {
-        if (!confirm('您確定要發送 Email 給所有待處理的使用者嗎？')) return;
-
-        executeBtn.disabled = true;
-        executeBtn.innerHTML = '<span class="btn-icon">...</span> 處理中...';
-        showStatus('處理中...', 'info');
-
-        try {
-            const response = await fetch('/api/execute', { method: 'POST' });
-            const result = await response.json();
-
-            if (response.ok) {
-                showStatus(`成功: ${result.message}。已處理 ${result.processed} 封郵件。`, 'success');
-                fetchData(); // Refresh table
-            } else {
-                showStatus(`錯誤: ${result.error || '未知錯誤'}`, 'error');
-            }
-        } catch (error) {
-            showStatus(`錯誤: ${error.message}`, 'error');
-        } finally {
-            executeBtn.disabled = false;
-            executeBtn.innerHTML = '<span class="btn-icon">▶</span> 執行自動回覆';
-        }
+    // Generate table headers
+    headers.forEach(header => {
+      const th = document.createElement('th');
+      th.textContent = header;
+      tableHead.appendChild(th);
     });
 
-    async function fetchData() {
-        try {
-            const response = await fetch('/api/preview');
-            const result = await response.json();
+    // Generate table body rows
+    data.forEach(row => {
+      const tr = document.createElement('tr');
+      headers.forEach(header => {
+        const td = document.createElement('td');
+        const value = row[header];
 
-            if (result.error) {
-                showStatus(`載入資料錯誤: ${result.error}`, 'error');
-                return;
-            }
-
-            renderTable(result.headers, result.data);
-            updateStats(result.headers, result.data);
-        } catch (error) {
-            showStatus(`載入資料錯誤: ${error.message}`, 'error');
+        if (header === '是否自動回覆') {
+          const badge = document.createElement('span');
+          badge.className = 'table-badge';
+          if (value === 'Y') {
+            badge.classList.add('table-badge-y');
+            badge.textContent = 'Y';
+          } else {
+            badge.classList.add('table-badge-pending');
+            badge.textContent = '待處理';
+          }
+          td.appendChild(badge);
+        } else {
+          td.textContent = value !== undefined ? value : '';
         }
-    }
+        tr.appendChild(td);
+      });
+      tableBody.appendChild(tr);
+    });
+  }
 
-    function renderTable(headers, data) {
-        tableHead.innerHTML = '';
-        tableBody.innerHTML = '';
+  // 3. Update Statistics & Prepare Charts Data
+  function updateStats(headers, data) {
+    const total = data.length;
+    let replied = 0;
+    
+    data.forEach(row => {
+      const val = row['是否自動回覆'];
+      if (val && String(val).trim().toUpperCase() === 'Y') {
+        replied++;
+      }
+    });
 
-        if (!headers || headers.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="100%">未找到資料</td></tr>';
-            return;
+    const pending = total - replied;
+
+    // Animate stats values
+    animateValue('totalUsers', 0, total, 800);
+    animateValue('pendingUsers', 0, pending, 800);
+    animateValue('repliedUsers', 0, replied, 800);
+
+    // Identify Date Column
+    const dateHeader = headers.find(h => {
+      const s = String(h).toLowerCase();
+      return s.includes('日期') || s.includes('date') || s.includes('time') || s.includes('時間');
+    });
+
+    const dateCounts = {};
+    if (dateHeader) {
+      data.forEach(row => {
+        const val = row[dateHeader];
+        if (val) {
+          const dateStr = String(val).trim();
+          let key = '';
+          const match = dateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+          if (match) {
+            const yyyy = match[1];
+            const mm = match[2].padStart(2, '0');
+            const dd = match[3].padStart(2, '0');
+            key = `${yyyy}-${mm}-${dd}`;
+          } else {
+            const parsed = new Date(dateStr);
+            if (!isNaN(parsed.getTime())) {
+              const yyyy = parsed.getFullYear();
+              const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+              const dd = String(parsed.getDate()).padStart(2, '0');
+              key = `${yyyy}-${mm}-${dd}`;
+            } else {
+              key = dateStr.split(/[ T\s\u2000-\u200F\u202F\u205F]/)[0];
+            }
+          }
+          if (key) {
+            dateCounts[key] = (dateCounts[key] || 0) + 1;
+          }
         }
-
-        headers.forEach(header => {
-            const th = document.createElement('th');
-            th.textContent = header;
-            tableHead.appendChild(th);
-        });
-
-        data.forEach(row => {
-            const tr = document.createElement('tr');
-            headers.forEach(header => {
-                const td = document.createElement('td');
-                td.textContent = row[header] || '';
-                tr.appendChild(td);
-            });
-            tableBody.appendChild(tr);
-        });
+      });
     }
 
-    function updateStats(headers, data) {
-        const statusIndex = headers.indexOf('是否自動回覆');
-        // Try to find a date column
-        const dateHeader = headers.find(h => h.includes('日期') || h.includes('Date') || h.includes('Time') || h.includes('時間'));
+    renderCharts(replied, pending, dateCounts);
+  }
 
-        const total = data.length;
-        let replied = 0;
-        let pending = 0;
-        const dateCounts = {};
-
-        data.forEach(row => {
-            // Status Count
-            if (statusIndex !== -1) {
-                const status = row['是否自動回覆'];
-                if (status && status.trim() !== '') {
-                    replied++;
-                } else {
-                    pending++;
-                }
-            }
-
-            // Date Count
-            if (dateHeader) {
-                let dateStr = row[dateHeader];
-                if (dateStr) {
-                    // Simple date parsing (taking the first part if it contains space, e.g. "2023/11/19 10:00")
-                    // Adjust parsing based on actual sheet format if needed
-                    try {
-                        const dateObj = new Date(dateStr);
-                        if (!isNaN(dateObj)) {
-                            const dateKey = dateObj.toISOString().split('T')[0]; // YYYY-MM-DD
-                            dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
-                        } else {
-                            // Fallback for simple string matching if parsing fails or non-standard format
-                            const simpleDate = dateStr.split(' ')[0];
-                            dateCounts[simpleDate] = (dateCounts[simpleDate] || 0) + 1;
-                        }
-                    } catch (e) {
-                        console.warn('Date parsing error', e);
-                    }
-                }
-            }
-        });
-
-        if (statusIndex === -1) pending = total;
-
-        // Animate numbers
-        animateValue(totalUsersEl, parseInt(totalUsersEl.textContent), total, 1000);
-        animateValue(pendingUsersEl, parseInt(pendingUsersEl.textContent), pending, 1000);
-        animateValue(repliedUsersEl, parseInt(repliedUsersEl.textContent), replied, 1000);
-
-        renderCharts(replied, pending, dateCounts);
+  // 4. Render ChartJS Objects
+  function renderCharts(replied, pending, dateCounts) {
+    // Destroy previous chart instances to prevent canvas overlapping
+    if (statusChartInstance) {
+      statusChartInstance.destroy();
+    }
+    if (trendChartInstance) {
+      trendChartInstance.destroy();
     }
 
-    function animateValue(obj, start, end, duration) {
-        let startTimestamp = null;
-        const step = (timestamp) => {
-            if (!startTimestamp) startTimestamp = timestamp;
-            const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-            obj.innerHTML = Math.floor(progress * (end - start) + start);
-            if (progress < 1) {
-                window.requestAnimationFrame(step);
+    // Doughnut Chart Setup
+    const ctxStatus = document.getElementById('statusChart').getContext('2d');
+    statusChartInstance = new Chart(ctxStatus, {
+      type: 'doughnut',
+      data: {
+        labels: ['已回覆', '待處理'],
+        datasets: [{
+          data: [replied, pending],
+          backgroundColor: ['#00ff9d', '#ffb800'],
+          borderColor: '#0a0b14',
+          borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: '#e2e8f0',
+              font: {
+                family: "'Inter', sans-serif",
+                size: 12
+              }
             }
-        };
-        window.requestAnimationFrame(step);
+          }
+        }
+      }
+    });
+
+    // Bar Chart Setup
+    const ctxTrend = document.getElementById('trendChart').getContext('2d');
+    const sortedDates = Object.keys(dateCounts).sort();
+    
+    let chartLabels = sortedDates;
+    let chartValues = sortedDates.map(date => dateCounts[date]);
+
+    if (sortedDates.length === 0) {
+      chartLabels = ['No Data'];
+      chartValues = [0];
     }
 
-    function renderCharts(replied, pending, dateCounts) {
-        const ctxStatus = document.getElementById('statusChart').getContext('2d');
-        const ctxTrend = document.getElementById('trendChart').getContext('2d');
-
-        // Common Chart Options
-        const commonOptions = {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    labels: { color: '#94a3b8', font: { family: 'JetBrains Mono' } }
-                }
-            }
-        };
-
-        // Status Chart (Pie)
-        if (statusChartInstance) statusChartInstance.destroy();
-        statusChartInstance = new Chart(ctxStatus, {
-            type: 'doughnut',
-            data: {
-                labels: ['已回覆', '待處理'],
-                datasets: [{
-                    data: [replied, pending],
-                    backgroundColor: ['#00ff9d', '#ffb800'],
-                    borderColor: '#141928',
-                    borderWidth: 2
-                }]
+    trendChartInstance = new Chart(ctxTrend, {
+      type: 'bar',
+      data: {
+        labels: chartLabels,
+        datasets: [{
+          label: '註冊人數',
+          data: chartValues,
+          backgroundColor: '#00f3ff',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          }
+        },
+        scales: {
+          x: {
+            grid: {
+              color: 'rgba(255, 255, 255, 0.05)'
             },
-            options: {
-                ...commonOptions,
-                cutout: '70%'
+            ticks: {
+              color: '#94a3b8',
+              font: {
+                family: "'Inter', sans-serif"
+              }
             }
-        });
-
-        // Trend Chart (Bar - Real Data)
-        // Sort dates
-        const sortedDates = Object.keys(dateCounts).sort();
-        const trendData = sortedDates.map(date => dateCounts[date]);
-
-        if (trendChartInstance) trendChartInstance.destroy();
-        trendChartInstance = new Chart(ctxTrend, {
-            type: 'bar',
-            data: {
-                labels: sortedDates.length > 0 ? sortedDates : ['No Data'],
-                datasets: [{
-                    label: '每日新增使用者',
-                    data: trendData.length > 0 ? trendData : [0],
-                    backgroundColor: '#00f3ff',
-                    borderRadius: 4,
-                    barThickness: 20,
-                    maxBarThickness: 30
-                }]
+          },
+          y: {
+            grid: {
+              color: 'rgba(255, 255, 255, 0.05)'
             },
-            options: {
-                ...commonOptions,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
-                        ticks: { color: '#94a3b8', stepSize: 1 }
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { color: '#94a3b8' }
-                    }
-                }
+            ticks: {
+              color: '#94a3b8',
+              font: {
+                family: "'Inter', sans-serif"
+              },
+              stepSize: 1
             }
-        });
-    }
-
-    function showStatus(message, type) {
-        statusDiv.textContent = message;
-        statusDiv.className = 'status-message ' + type;
-        statusDiv.style.display = 'block';
-
-        if (type === 'success') {
-            setTimeout(() => {
-                statusDiv.style.display = 'none';
-            }, 5000);
+          }
         }
+      }
+    });
+  }
+
+  // 5. Execute Action Click Handler
+  executeBtn.addEventListener('click', async () => {
+    const isConfirmed = confirm('您確定要發送 Email 給所有待處理的使用者嗎？');
+    if (!isConfirmed) return;
+
+    // UI state updates: Disable actions during backend request
+    executeBtn.disabled = true;
+    const originalText = executeBtn.textContent;
+    executeBtn.textContent = '處理中...';
+    showStatus('正在執行自動發信並更新狀態中，請稍候...', 'info');
+
+    try {
+      const response = await fetch('/api/execute', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      const result = await response.json();
+
+      if (response.ok) {
+        showStatus(`成功: 執行完成。已處理 ${result.processed} 封郵件。`, 'success');
+        // Reload data to reflect latest changes in grid & stats
+        await fetchData();
+      } else {
+        showStatus(`錯誤: ${result.error || '執行自動化任務失敗'}`, 'error');
+      }
+    } catch (error) {
+      console.error('Execute error:', error);
+      showStatus('錯誤: 無法完成自動發信請求', 'error');
+    } finally {
+      executeBtn.disabled = false;
+      executeBtn.textContent = originalText;
     }
+  });
+
+  // 6. Refresh Button Click Handler
+  refreshBtn.addEventListener('click', fetchData);
+
+  // Initialize page load
+  fetchData();
 });

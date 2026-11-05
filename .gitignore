@@ -1,4 +1,7 @@
-node_modules/
-.env
+node_modules
+.env*
+.dev.vars*
 credentials.json
 .DS_Store
+.wrangler
+.cloudflare/

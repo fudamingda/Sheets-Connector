@@ -1,95 +1,105 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Google Sheets Email Connector</title>
-    <link rel="stylesheet" href="style.css">
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Sheets Email Connector</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-    <div class="bg-grid"></div>
-    <div class="container">
-        <header>
-            <div class="header-content">
-                <div class="logo">
-                    <span class="icon">⚡</span>
-                    <h1>G-SHEETS <span class="highlight">CONNECTOR</span></h1>
-                </div>
-                <p>自動化郵件回覆系統 // 數據監控中心</p>
-            </div>
-            <div class="actions">
-                <button id="refreshBtn" class="btn secondary">
-                    <span class="btn-icon">↻</span> 重新整理
-                </button>
-                <button id="executeBtn" class="btn primary">
-                    <span class="btn-icon">▶</span> 執行自動回覆
-                </button>
-            </div>
-        </header>
+  <div class="glow-bg"></div>
 
-        <div id="status" class="status-message"></div>
+  <div class="dashboard-container">
+    <!-- Header Area -->
+    <header class="cyber-header">
+      <div class="logo-group">
+        <div class="logo">
+          <span class="bolt">⚡</span> G-SHEETS <span class="highlight">CONNECTOR</span>
+        </div>
+        <div class="subtitle">自動化郵件回覆系統 // 數據監控中心</div>
+      </div>
+      <div class="btn-group">
+        <button id="refreshBtn" class="btn btn-secondary">重新整理</button>
+        <button id="executeBtn" class="btn btn-primary">執行自動回覆</button>
+      </div>
+    </header>
 
-        <main class="dashboard">
-            <!-- Stats Cards -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <h3>總使用者</h3>
-                    <div class="value" id="totalUsers">0</div>
-                    <div class="label">Total Users</div>
-                </div>
-                <div class="stat-card pending">
-                    <h3>待處理</h3>
-                    <div class="value" id="pendingUsers">0</div>
-                    <div class="label">Pending</div>
-                </div>
-                <div class="stat-card success">
-                    <h3>已回覆</h3>
-                    <div class="value" id="repliedUsers">0</div>
-                    <div class="label">Replied</div>
-                </div>
-            </div>
+    <!-- Status Message Block -->
+    <div id="status" class="status-box">系統準備就緒</div>
 
-            <!-- Charts Section -->
-            <div class="charts-grid">
-                <div class="chart-card">
-                    <h3>回覆狀態分佈</h3>
-                    <div class="chart-container">
-                        <canvas id="statusChart"></canvas>
-                    </div>
-                </div>
-                <div class="chart-card">
-                    <h3>每日新增使用者</h3>
-                    <div class="chart-container">
-                        <canvas id="trendChart"></canvas>
-                    </div>
-                </div>
-            </div>
+    <!-- Stats Three Cards -->
+    <section class="stats-row">
+      <div class="stat-card glass-card">
+        <div class="stat-header">
+          <span class="stat-title">總使用者</span>
+          <span class="stat-icon">👥</span>
+        </div>
+        <div class="stat-value" id="totalUsers">0</div>
+        <div class="stat-footer">資料列總數</div>
+      </div>
 
-            <!-- Data Table -->
-            <div class="table-section">
-                <h3>詳細資料列表</h3>
-                <div class="table-container">
-                    <table id="dataTable">
-                        <thead>
-                            <tr id="tableHead">
-                                <!-- Headers will be injected here -->
-                            </tr>
-                        </thead>
-                        <tbody id="tableBody">
-                            <!-- Data will be injected here -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </main>
-    </div>
-    <script src="script.js"></script>
+      <div class="stat-card glass-card">
+        <div class="stat-header">
+          <span class="stat-title">待處理</span>
+          <span class="stat-icon warning-glow">⏳</span>
+        </div>
+        <div class="stat-value" id="pendingUsers">0</div>
+        <div class="stat-footer">尚無回覆標記</div>
+      </div>
+
+      <div class="stat-card glass-card">
+        <div class="stat-header">
+          <span class="stat-title">已回覆</span>
+          <span class="stat-icon success-glow">✅</span>
+        </div>
+        <div class="stat-value" id="repliedUsers">0</div>
+        <div class="stat-footer">已標記為 Y</div>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="charts-grid">
+      <div class="chart-card glass-card">
+        <h3>回覆狀態分佈</h3>
+        <div class="canvas-wrapper">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card glass-card">
+        <h3>每日新增使用者</h3>
+        <div class="canvas-wrapper">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table Section -->
+    <section class="table-card glass-card">
+      <div class="table-header">
+        <h3>詳細資料列表</h3>
+      </div>
+      <div class="table-wrapper">
+        <table id="dataTable">
+          <thead>
+            <tr id="tableHead">
+              <!-- Dynamically populated th -->
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <!-- Dynamically populated tr/td -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
 </body>
-
 </html>
