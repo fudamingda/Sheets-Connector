@@ -1,6 +1,7 @@
 {
-  "name": "google-sheets-connector",
+  "name": "sheets-connector",
   "version": "1.0.0",
+  "description": "A fullstack application connecting Google Sheets API and Mailer with a beautiful dashboard.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,12 +9,17 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
-    "start:node": "node server.js"
+    "start": "node server.js"
   },
-  "keywords": [],
+  "keywords": [
+    "express",
+    "google-sheets",
+    "nodemailer",
+    "chartjs",
+    "cloudflare-workers"
+  ],
   "author": "",
   "license": "ISC",
-  "description": "Google Sheets Email Connector deployed on Cloudflare Workers",
   "dependencies": {
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

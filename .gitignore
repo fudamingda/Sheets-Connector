@@ -1,7 +1,20 @@
-node_modules
+# 相依套件資料夾
+node_modules/
+
+# 敏感憑證與私密金鑰
 .env*
 .dev.vars*
 credentials.json
+temp-key
+public/temp-key
+
+# 系統與編輯器快取
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.agents/
+
+# Cloudflare
 .wrangler
 .cloudflare/
