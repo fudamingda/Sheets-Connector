@@ -37,6 +37,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.requestAnimationFrame(step);
   }
 
+  // Pagination State
+  let tableHeaders = [];
+  let tableData = [];
+  let currentPage = 1;
+  const pageSize = 10;
+
   // 1. Fetch data from backend
   async function fetchData() {
     showStatus('正在從 Google 試算表載入資料...', 'info');
@@ -46,32 +52,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!response.ok || result.error) {
         showStatus(result.error || '載入資料時發生未知錯誤', 'error');
-        renderTable([], []);
+        tableHeaders = [];
+        tableData = [];
+        currentPage = 1;
+        renderTable();
         updateStats([], []);
         return;
       }
 
       showStatus('資料同步完成', 'success');
-      renderTable(result.headers || [], result.data || []);
-      updateStats(result.headers || [], result.data || []);
+      tableHeaders = result.headers || [];
+      tableData = result.data || [];
+      currentPage = 1;
+      renderTable();
+      updateStats(tableHeaders, tableData);
     } catch (error) {
       console.error('Fetch error:', error);
       showStatus('錯誤: 無法與伺服器建立連線', 'error');
-      renderTable([], []);
+      tableHeaders = [];
+      tableData = [];
+      currentPage = 1;
+      renderTable();
       updateStats([], []);
     }
   }
 
-  // 2. Render Data Table
-  function renderTable(headers, data) {
+  // 2. Render Data Table & Pagination
+  function renderTable() {
     const tableHead = document.getElementById('tableHead');
     const tableBody = document.getElementById('tableBody');
+    const paginationInfo = document.getElementById('paginationInfo');
+    const paginationControls = document.getElementById('paginationControls');
 
     // Reset table contents
     tableHead.innerHTML = '';
     tableBody.innerHTML = '';
 
-    if (!headers || headers.length === 0) {
+    if (!tableHeaders || tableHeaders.length === 0 || !tableData || tableData.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.setAttribute('colspan', '100');
@@ -80,20 +97,33 @@ document.addEventListener('DOMContentLoaded', () => {
       td.textContent = '未找到資料';
       tr.appendChild(td);
       tableBody.appendChild(tr);
+
+      if (paginationInfo) paginationInfo.textContent = '顯示第 0 至 0 筆，共 0 筆';
+      if (paginationControls) paginationControls.innerHTML = '';
       return;
     }
 
     // Generate table headers
-    headers.forEach(header => {
+    tableHeaders.forEach(header => {
       const th = document.createElement('th');
       th.textContent = header;
       tableHead.appendChild(th);
     });
 
-    // Generate table body rows
-    data.forEach(row => {
+    const totalRecords = tableData.length;
+    const totalPages = Math.ceil(totalRecords / pageSize);
+
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = Math.min(startIndex + pageSize, totalRecords);
+    const pageData = tableData.slice(startIndex, endIndex);
+
+    // Generate table body rows for the current page
+    pageData.forEach(row => {
       const tr = document.createElement('tr');
-      headers.forEach(header => {
+      tableHeaders.forEach(header => {
         const td = document.createElement('td');
         const value = row[header];
 
@@ -115,6 +145,101 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       tableBody.appendChild(tr);
     });
+
+    // Render Pagination Controls
+    renderPagination(totalRecords, totalPages, startIndex, endIndex);
+  }
+
+  function renderPagination(totalRecords, totalPages, startIndex, endIndex) {
+    const paginationInfo = document.getElementById('paginationInfo');
+    const paginationControls = document.getElementById('paginationControls');
+    if (!paginationInfo || !paginationControls) return;
+
+    paginationInfo.textContent = `顯示第 ${startIndex + 1} 至 ${endIndex} 筆，共 ${totalRecords} 筆 (第 ${currentPage} / ${totalPages} 頁)`;
+    paginationControls.innerHTML = '';
+
+    // Prev Button
+    const prevBtn = document.createElement('button');
+    prevBtn.className = 'page-btn';
+    prevBtn.innerHTML = '&lsaquo; 上一頁';
+    prevBtn.disabled = currentPage === 1;
+    prevBtn.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        renderTable();
+      }
+    });
+    paginationControls.appendChild(prevBtn);
+
+    // Page Number Buttons
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+
+    if (startPage > 1) {
+      const p1Btn = document.createElement('button');
+      p1Btn.className = 'page-btn';
+      p1Btn.textContent = '1';
+      p1Btn.addEventListener('click', () => {
+        currentPage = 1;
+        renderTable();
+      });
+      paginationControls.appendChild(p1Btn);
+
+      if (startPage > 2) {
+        const dots = document.createElement('span');
+        dots.className = 'page-btn';
+        dots.style.border = 'none';
+        dots.style.background = 'transparent';
+        dots.textContent = '...';
+        paginationControls.appendChild(dots);
+      }
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+      const pageBtn = document.createElement('button');
+      pageBtn.className = 'page-btn' + (p === currentPage ? ' active' : '');
+      pageBtn.textContent = p;
+      if (p !== currentPage) {
+        pageBtn.addEventListener('click', () => {
+          currentPage = p;
+          renderTable();
+        });
+      }
+      paginationControls.appendChild(pageBtn);
+    }
+
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) {
+        const dots = document.createElement('span');
+        dots.className = 'page-btn';
+        dots.style.border = 'none';
+        dots.style.background = 'transparent';
+        dots.textContent = '...';
+        paginationControls.appendChild(dots);
+      }
+
+      const lastBtn = document.createElement('button');
+      lastBtn.className = 'page-btn';
+      lastBtn.textContent = totalPages;
+      lastBtn.addEventListener('click', () => {
+        currentPage = totalPages;
+        renderTable();
+      });
+      paginationControls.appendChild(lastBtn);
+    }
+
+    // Next Button
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'page-btn';
+    nextBtn.innerHTML = '下一頁 &rsaquo;';
+    nextBtn.disabled = currentPage === totalPages;
+    nextBtn.addEventListener('click', () => {
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderTable();
+      }
+    });
+    paginationControls.appendChild(nextBtn);
   }
 
   // 3. Update Statistics & Prepare Charts Data
